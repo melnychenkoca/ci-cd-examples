@@ -10,10 +10,10 @@ on:
         default: 'trivy'
         type: choice
         options:
-        - trivy
-        - sonarqube
-        - selenium
-        - snyk
+          - trivy
+          - sonarqube
+          - selenium
+          - snyk
       tags:
         description: 'Test scenario tags'
         required: false
@@ -24,8 +24,158 @@ on:
         default: 'non_existing'
         type: string
       notify:
-        description: 'notify or skip'
+        description: 'Notify or skip'
         required: true
+        type: boolean
+        default: false
+      flag_01:
+        description: 'Dummy boolean flag 01'
+        required: false
+        type: boolean
+        default: true
+      flag_02:
+        description: 'Dummy boolean flag 02'
+        required: false
+        type: boolean
+        default: false
+      flag_03:
+        description: 'Dummy boolean flag 03'
+        required: false
+        type: boolean
+        default: true
+      flag_04:
+        description: 'Dummy boolean flag 04'
+        required: false
+        type: boolean
+        default: false
+      flag_05:
+        description: 'Dummy boolean flag 05'
+        required: false
+        type: boolean
+        default: true
+      flag_06:
+        description: 'Dummy boolean flag 06'
+        required: false
+        type: boolean
+        default: false
+      flag_07:
+        description: 'Dummy boolean flag 07'
+        required: false
+        type: boolean
+        default: true
+      flag_08:
+        description: 'Dummy boolean flag 08'
+        required: false
+        type: boolean
+        default: false
+      flag_09:
+        description: 'Dummy boolean flag 09'
+        required: false
+        type: boolean
+        default: true
+      flag_10:
+        description: 'Dummy boolean flag 10'
+        required: false
+        type: boolean
+        default: false
+      flag_11:
+        description: 'Dummy boolean flag 11'
+        required: false
+        type: boolean
+        default: true
+      flag_12:
+        description: 'Dummy boolean flag 12'
+        required: false
+        type: boolean
+        default: false
+      flag_13:
+        description: 'Dummy boolean flag 13'
+        required: false
+        type: boolean
+        default: true
+      flag_14:
+        description: 'Dummy boolean flag 14'
+        required: false
+        type: boolean
+        default: false
+      flag_15:
+        description: 'Dummy boolean flag 15'
+        required: false
+        type: boolean
+        default: true
+      flag_16:
+        description: 'Dummy boolean flag 16'
+        required: false
+        type: boolean
+        default: false
+      flag_17:
+        description: 'Dummy boolean flag 17'
+        required: false
+        type: boolean
+        default: true
+      flag_18:
+        description: 'Dummy boolean flag 18'
+        required: false
+        type: boolean
+        default: false
+      flag_19:
+        description: 'Dummy boolean flag 19'
+        required: false
+        type: boolean
+        default: true
+      flag_20:
+        description: 'Dummy boolean flag 20'
+        required: false
+        type: boolean
+        default: false
+      flag_21:
+        description: 'Dummy boolean flag 21'
+        required: false
+        type: boolean
+        default: true
+      flag_22:
+        description: 'Dummy boolean flag 22'
+        required: false
+        type: boolean
+        default: false
+      flag_23:
+        description: 'Dummy boolean flag 23'
+        required: false
+        type: boolean
+        default: true
+      flag_24:
+        description: 'Dummy boolean flag 24'
+        required: false
+        type: boolean
+        default: false
+      flag_25:
+        description: 'Dummy boolean flag 25'
+        required: false
+        type: boolean
+        default: true
+      flag_26:
+        description: 'Dummy boolean flag 26'
+        required: false
+        type: boolean
+        default: false
+      flag_27:
+        description: 'Dummy boolean flag 27'
+        required: false
+        type: boolean
+        default: true
+      flag_28:
+        description: 'Dummy boolean flag 28'
+        required: false
+        type: boolean
+        default: false
+      flag_29:
+        description: 'Dummy boolean flag 29'
+        required: false
+        type: boolean
+        default: true
+      flag_30:
+        description: 'Dummy boolean flag 30'
+        required: false
         type: boolean
         default: false
 
@@ -35,49 +185,53 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      - name: build
-        run: echo "builing image" && sleep 10
+      - name: Build
+        run: echo "building image" && sleep 10
+
   trivy:
     name: Testing with trivy
     runs-on: ubuntu-latest
     needs: [build]
-    if: ${{ inputs.scanner }} == "trivy"
+    if: ${{ inputs.scanner == 'trivy' }}
     steps:
       - uses: actions/checkout@v3
-      - name: tests
+      - name: Tests
         run: |
           echo "running ${{ inputs.scanner }}"
           sleep 10
+
   snyk:
     name: Testing with snyk
     runs-on: ubuntu-latest
     needs: [build]
-    if: ${{ inputs.scanner }} == "snyk"
+    if: ${{ inputs.scanner == 'snyk' }}
     steps:
       - uses: actions/checkout@v3
-      - name: tests
+      - name: Tests
         run: |
           echo "running ${{ inputs.scanner }}"
           sleep 10
+
   sonarqube:
     name: Testing with sonarqube
     runs-on: ubuntu-latest
     needs: [build]
-    if: ${{ inputs.scanner }} == "sonarqube"
+    if: ${{ inputs.scanner == 'sonarqube' }}
     steps:
       - uses: actions/checkout@v3
-      - name: tests
+      - name: Tests
         run: |
           echo "running ${{ inputs.scanner }}"
           sleep 10
+
   selenium:
     name: Testing with selenium
     runs-on: ubuntu-latest
     needs: [build]
-    if: ${{ inputs.scanner }} == "selenium"
+    if: ${{ inputs.scanner == 'selenium' }}
     steps:
       - uses: actions/checkout@v3
-      - name: tests
+      - name: Tests
         run: |
           echo "running ${{ inputs.scanner }}"
           sleep 10
@@ -85,17 +239,92 @@ jobs:
   log-the-inputs:
     runs-on: ubuntu-latest
     steps:
-      - run: |
+      - name: Print workflow inputs
+        env:
+          SCANNER: ${{ inputs.scanner }}
+          TAGS: ${{ inputs.tags }}
+          BRANCH_NAME: ${{ inputs.branch_name }}
+          NOTIFY: ${{ inputs.notify }}
+          FLAG_01: ${{ inputs.flag_01 }}
+          FLAG_02: ${{ inputs.flag_02 }}
+          FLAG_03: ${{ inputs.flag_03 }}
+          FLAG_04: ${{ inputs.flag_04 }}
+          FLAG_05: ${{ inputs.flag_05 }}
+          FLAG_06: ${{ inputs.flag_06 }}
+          FLAG_07: ${{ inputs.flag_07 }}
+          FLAG_08: ${{ inputs.flag_08 }}
+          FLAG_09: ${{ inputs.flag_09 }}
+          FLAG_10: ${{ inputs.flag_10 }}
+          FLAG_11: ${{ inputs.flag_11 }}
+          FLAG_12: ${{ inputs.flag_12 }}
+          FLAG_13: ${{ inputs.flag_13 }}
+          FLAG_14: ${{ inputs.flag_14 }}
+          FLAG_15: ${{ inputs.flag_15 }}
+          FLAG_16: ${{ inputs.flag_16 }}
+          FLAG_17: ${{ inputs.flag_17 }}
+          FLAG_18: ${{ inputs.flag_18 }}
+          FLAG_19: ${{ inputs.flag_19 }}
+          FLAG_20: ${{ inputs.flag_20 }}
+          FLAG_21: ${{ inputs.flag_21 }}
+          FLAG_22: ${{ inputs.flag_22 }}
+          FLAG_23: ${{ inputs.flag_23 }}
+          FLAG_24: ${{ inputs.flag_24 }}
+          FLAG_25: ${{ inputs.flag_25 }}
+          FLAG_26: ${{ inputs.flag_26 }}
+          FLAG_27: ${{ inputs.flag_27 }}
+          FLAG_28: ${{ inputs.flag_28 }}
+          FLAG_29: ${{ inputs.flag_29 }}
+          FLAG_30: ${{ inputs.flag_30 }}
+        run: |
           echo "SCANNER: $SCANNER"
           echo "Tags: $TAGS"
           echo "Branch: $BRANCH_NAME"
-          echo "Notify: $notify"
-          echo ref = ${{ github.ref }}
-          echo head_ref = ${{ github.head_ref }}
-          echo base_ref = ${{ github.base_ref }}
-        env:
-          SCANNER: ${{ inputs.scanner }}
-          TAGS: ${{ inputs.notify }}
-          BRANCH_NAME: ${{ inputs.branch_name }}
-          notify: ${{ inputs.notify }}
-          
+          echo "Notify: $NOTIFY"
+          echo "ref: ${{ github.ref }}"
+          echo "head_ref: ${{ github.head_ref }}"
+          echo "base_ref: ${{ github.base_ref }}"
+          echo "--- Boolean inputs ---"
+          echo "FLAG_01: $FLAG_01"
+          echo "FLAG_02: $FLAG_02"
+          echo "FLAG_03: $FLAG_03"
+          echo "FLAG_04: $FLAG_04"
+          echo "FLAG_05: $FLAG_05"
+          echo "FLAG_06: $FLAG_06"
+          echo "FLAG_07: $FLAG_07"
+          echo "FLAG_08: $FLAG_08"
+          echo "FLAG_09: $FLAG_09"
+          echo "FLAG_10: $FLAG_10"
+          echo "FLAG_11: $FLAG_11"
+          echo "FLAG_12: $FLAG_12"
+          echo "FLAG_13: $FLAG_13"
+          echo "FLAG_14: $FLAG_14"
+          echo "FLAG_15: $FLAG_15"
+          echo "FLAG_16: $FLAG_16"
+          echo "FLAG_17: $FLAG_17"
+          echo "FLAG_18: $FLAG_18"
+          echo "FLAG_19: $FLAG_19"
+          echo "FLAG_20: $FLAG_20"
+          echo "FLAG_21: $FLAG_21"
+          echo "FLAG_22: $FLAG_22"
+          echo "FLAG_23: $FLAG_23"
+          echo "FLAG_24: $FLAG_24"
+          echo "FLAG_25: $FLAG_25"
+          echo "FLAG_26: $FLAG_26"
+          echo "FLAG_27: $FLAG_27"
+          echo "FLAG_28: $FLAG_28"
+          echo "FLAG_29: $FLAG_29"
+          echo "FLAG_30: $FLAG_30"
+
+          echo "--- Selected flags ---"
+          for flag in FLAG_01 FLAG_02 FLAG_03 FLAG_04 FLAG_05 \
+                      FLAG_06 FLAG_07 FLAG_08 FLAG_09 FLAG_10 \
+                      FLAG_11 FLAG_12 FLAG_13 FLAG_14 FLAG_15 \
+                      FLAG_16 FLAG_17 FLAG_18 FLAG_19 FLAG_20 \
+                      FLAG_21 FLAG_22 FLAG_23 FLAG_24 FLAG_25 \
+                      FLAG_26 FLAG_27 FLAG_28 FLAG_29 FLAG_30
+          do
+            eval "value=\$$flag"
+            if [ "$value" = "true" ]; then
+              echo "$flag: selected"
+            fi
+          done
