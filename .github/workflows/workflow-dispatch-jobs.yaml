@@ -48,6 +48,27 @@ on:
           - option32
           - option33
           - option34
+          - option35
+          - option36
+          - option37
+          - option38
+          - option39
+          - option40
+          - option41
+          - option42
+          - option43
+          - option44
+          - option45
+          - option46
+          - option47
+          - option48
+          - option49
+          - option50
+          - option51
+          - option52
+          - option53
+          - option54
+          
       tags:
         description: 'Test scenario tags'
         required: false
