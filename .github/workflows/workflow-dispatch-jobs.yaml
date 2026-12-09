@@ -31,14 +31,7 @@ on:
         default: 'non_existing'
         type: string
       core_apps:
-        description: |
-          core-base
-          core-node
-          core-pb
-          core-obt
-          core-cb
-          core-de
-          core-ob
+        description: 'Core apps (base, node, pb, obt, cb, de, ob)'
         required: false
         type: boolean
         default: true
