@@ -1,6 +1,7 @@
 name: Deploy services from branch
-run-name: Deploy → ${{ inputs.environment }} @ ${{ inputs.branch }} by ${{ github.actor }}
+run-name: Deploy → ${{ inputs.environment }} @ ${{ github.ref_name }} by ${{ github.actor }}
 
+# The branch to deploy is the one chosen in "Use workflow from" (github.ref_name).
 # Pick services EITHER with the group checkboxes OR with the single-service list.
 # Selecting both (or neither) fails the run.
 # Keep the service names in sync with ALLOWED_SERVICES in _deploy-services-branch.yml.
@@ -13,11 +14,6 @@ on:
         required: true
         default: dev1
         options: [dev1, dev4, qa, preprod, jedi]
-      branch:
-        description: Branch to deploy
-        type: string
-        required: true
-        default: master
       service:
         description: 'Single service (leave "none" when using checkboxes)'
         type: choice
@@ -60,11 +56,16 @@ jobs:
     steps:
       - id: collect
         env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          BRANCH: ${{ github.ref_name }}
           SERVICE: ${{ inputs.service }}
           CORE_APPS: ${{ inputs.core_apps }}
           CLEAR_PROJECTS: ${{ inputs.clear_projects }}
         run: |
           set -euo pipefail
+
+          echo "Environment: $ENVIRONMENT"
+          echo "Branch: $BRANCH"
 
           checkbox_services=()
           [[ "$CORE_APPS" == "true" ]] && checkbox_services+=(core-base core-node core-pb core-obt core-cb core-de core-ob)
@@ -90,10 +91,17 @@ jobs:
           echo "Selected: $services"
           echo "services=$services" >> "$GITHUB_OUTPUT"
 
+          {
+            echo "### Deploy request"
+            echo "| Environment | Branch | Services |"
+            echo "|---|---|---|"
+            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`$services\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     needs: collect
     uses: ./.github/workflows/_deploy-services-branch.yml
     with:
       environment: ${{ inputs.environment }}
       services: ${{ needs.collect.outputs.services }}
-      branch: ${{ inputs.branch }}
+      branch: ${{ github.ref_name }}
