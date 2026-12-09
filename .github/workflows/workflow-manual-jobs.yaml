@@ -1,36 +1,61 @@
-name: PRDO - Deploy services to production
-run-name: Deploy → prod @ ${{ github.ref_name }} by ${{ github.actor }}
+name: PROD - Deploy services to production
+run-name: Deploy → ${{ inputs.environment }} @ ${{ inputs.branch }} (${{ inputs.all && 'all' || inputs.service }}) by ${{ github.actor }}
 
+# Production deploys only from master: run this workflow from master ("Use workflow from")
+# with branch = master; anything else fails before the approvals.
+# Pick EITHER one service from the list OR tick "All". Selecting both (or neither) fails the run.
 on:
   workflow_dispatch:
     inputs:
+      branch:
+        description: Branch to deploy
+        type: choice
+        required: true
+        default: master
+        options: [master]
+      environment:
+        description: Environment
+        type: choice
+        required: true
+        default: prod
+        options: [prod]
+      all:
+        description: 'All: every pipeline tagged Environment=prod (leave service as "none")'
+        type: boolean
+        required: false
+        default: false
       service:
-        description: 'Single service (leave "none" when using checkboxes)'
+        description: 'Single service (leave "none" when using All)'
         type: choice
         required: false
         default: none
         options:
           - none
-          - notification-api
-          - core-base
           - core-node
-          - core-pb
-          - core-obt
+          - core-base
+          - pdf-dbb-api
+          - core-ai
           - core-cb
           - core-de
           - core-ob
+          - core-obt
+          - core-pb
+          - core-worker
           - cleardocs
+          - cleardocs-rag-api
           - clearplans
-      core_apps:
-        description: 'Core apps (base, node, pb, obt, cb, de, ob)'
-        type: boolean
-        required: false
-        default: false
-      clear_projects:
-        description: 'clearplans, cleardocs'
-        type: boolean
-        required: false
-        default: false
+          - ob
+          - rag-api
+          - grant-management-api
+          - form-builder-api
+          - formula-api
+          - tasks-api
+          - file-storage-api
+          - pdf
+          - pdf-preview
+          - pdf-generator
+          - pdf-ada-compliance-worker
+          - publish-lambda
 
 permissions:
   contents: read
@@ -41,107 +66,96 @@ concurrency:
   group: deploy-prod
   cancel-in-progress: false
 
-env:
-  ENVIRONMENT: prod
-
 jobs:
-  collect:
-    name: Collect selection
+  validate:
+    name: Validate request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      services: ${{ steps.collect.outputs.services }}
+      selection: ${{ steps.validate.outputs.selection }}
     steps:
-      - id: collect
+      - name: Validate inputs
+        id: validate
         env:
-          BRANCH: ${{ github.ref_name }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          BRANCH: ${{ inputs.branch }}
           SERVICE: ${{ inputs.service }}
-          CORE_APPS: ${{ inputs.core_apps }}
-          CLEAR_PROJECTS: ${{ inputs.clear_projects }}
+          ALL: ${{ inputs.all }}
         run: |
           set -euo pipefail
 
-          echo "Environment: $ENVIRONMENT"
-          echo "Branch: $BRANCH"
-
-          checkbox_services=()
-          [[ "$CORE_APPS" == "true" ]] && checkbox_services+=(core-base core-node core-pb core-obt core-cb core-de core-ob)
-          [[ "$CLEAR_PROJECTS" == "true" ]] && checkbox_services+=(clearplans cleardocs)
-
-          has_list=false
-          [[ -n "$SERVICE" && "$SERVICE" != "none" ]] && has_list=true
-
-          if [[ "$has_list" == "true" && ${#checkbox_services[@]} -gt 0 ]]; then
-            echo "::error::Use either the checkboxes or the service list, not both."
+          # Fail if both inputs are selected
+          has_service=false
+          [[ -n "$SERVICE" && "$SERVICE" != "none" ]] && has_service=true
+          if [[ "$ALL" == "true" && "$has_service" == "true" ]]; then
+            echo "::error::Pick either a single service or All, not both."
             exit 1
           fi
 
-          if [[ "$has_list" == "true" ]]; then
-            services="$SERVICE"
-          elif [[ ${#checkbox_services[@]} -gt 0 ]]; then
-            services=$(IFS=,; echo "${checkbox_services[*]}")
+          # Fail if nothing is selected
+          if [[ "$ALL" != "true" && "$has_service" != "true" ]]; then
+            echo "::error::Pick a service or tick All."
+            exit 1
+          fi
+
+          if [[ "$ALL" == "true" ]]; then
+            selection="all pipelines tagged Environment=$ENVIRONMENT"
           else
-            echo "::error::Tick at least one checkbox or pick a service from the list."
-            exit 1
+            selection="$SERVICE"
           fi
-
-          echo "Selected: $services"
-          echo "services=$services" >> "$GITHUB_OUTPUT"
+          echo "Selected: $selection"
+          echo "selection=$selection" >> "$GITHUB_OUTPUT"
 
           {
             echo "### Production deploy request"
             echo "| Environment | Branch | Commit | Services | Requested by |"
             echo "|---|---|---|---|---|"
-            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`${GITHUB_SHA::7}\` | \`$services\` | @$GITHUB_ACTOR |"
+            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`${GITHUB_SHA::7}\` | $selection | @$GITHUB_ACTOR |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   approve_team_1:
     name: Approve production deploy from Team 1
-    needs: collect
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Required reviewers are configured on this Environment. The job waits here until
-    # someone approves (or rejects) the deployment.
     environment: prod-approval-team-1
     steps:
       - env:
-          SERVICES: ${{ needs.collect.outputs.services }}
+          SELECTION: ${{ needs.validate.outputs.selection }}
         run: |
-          echo "Approved: deploying $SERVICES to $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
+          echo "Approved: deploying $SELECTION to prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
 
   approve_team_2:
     name: Approve production deploy from Team 2
-    needs: collect
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Required reviewers are configured on this Environment. The job waits here until
-    # someone approves (or rejects) the deployment.
     environment: prod-approval-team-2
     steps:
       - env:
-          SERVICES: ${{ needs.collect.outputs.services }}
+          SELECTION: ${{ needs.validate.outputs.selection }}
         run: |
-          echo "Approved: deploying $SERVICES to $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
+          echo "Approved: deploying $SELECTION to prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
 
+  # Dummy deploy for testing the approval flow: runs only after BOTH teams approve and
+  # does nothing but print what would be deployed.
   dummy_deploy:
-    name: Deploy to PROD
-    needs: [collect, approve_team_1, approve_team_2]
+    name: Dummy deploy (no-op)
+    needs: [validate, approve_team_1, approve_team_2]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - env:
-          SERVICES: ${{ needs.collect.outputs.services }}
+          SELECTION: ${{ needs.validate.outputs.selection }}
         run: |
           echo "Both approvals received."
-          echo "Would deploy: $SERVICES → $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
-        
-  
-    
+          echo "Would deploy: $SELECTION → prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
 
   # deploy:
-  #   needs: [collect, approve_team_1, approve_team_2]
-  #   uses: ./.github/workflows/_deploy-services-branch.yml
+  #   needs: [validate, approve_team_1, approve_team_2]
+  #   uses: ./.github/workflows/deploy-services-branch.yml
   #   with:
-  #     environment: prod
-  #     services: ${{ needs.collect.outputs.services }}
-  #     branch: ${{ github.ref_name }}
+  #     environment: ${{ inputs.environment }}
+  #     service: ${{ inputs.service }}
+  #     all: ${{ inputs.all }}
+  #     branch: ${{ inputs.branch }}
