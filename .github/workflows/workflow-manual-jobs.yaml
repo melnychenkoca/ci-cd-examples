@@ -1,19 +1,18 @@
-name: Deploy services from branch
-run-name: Deploy → ${{ inputs.environment }} @ ${{ github.ref_name }} by ${{ github.actor }}
+name: Deploy services to production
+run-name: Deploy → prod @ ${{ github.ref_name }} by ${{ github.actor }}
 
-# The branch to deploy is the one chosen in "Use workflow from" (github.ref_name).
+# Production counterpart of dev-deploy-services-branch.yml.
+# - Deploys only from master (chosen in "Use workflow from").
+# - Waits for a manual approval: the "approve" job uses the "prod-approval" GitHub
+#   Environment, which holds the required reviewers. The "prod" Environment itself
+#   should have no reviewers (otherwise the reusable workflow asks for approval twice),
+#   only the deployment-branch rule and the AWS_DEPLOY_ROLE_ARN variable.
 # Pick services EITHER with the group checkboxes OR with the single-service list.
-# Selecting both (or neither) fails the run.
-# Keep the service names in sync with ALLOWED_SERVICES in _deploy-services-branch.yml.
+# Keep the service names in sync with dev-deploy-services-branch.yml and with
+# ALLOWED_SERVICES in _deploy-services-branch.yml.
 on:
   workflow_dispatch:
     inputs:
-      environment:
-        description: Environment
-        type: choice
-        required: true
-        default: dev1
-        options: [dev1, dev4, qa, preprod, jedi]
       service:
         description: 'Single service (leave "none" when using checkboxes)'
         type: choice
@@ -46,6 +45,15 @@ permissions:
   contents: read
   id-token: write
 
+# One prod deploy at a time; a second run waits instead of cancelling the first.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  ENVIRONMENT: prod
+  ALLOWED_BRANCH: master
+
 jobs:
   collect:
     name: Collect selection
@@ -56,7 +64,6 @@ jobs:
     steps:
       - id: collect
         env:
-          ENVIRONMENT: ${{ inputs.environment }}
           BRANCH: ${{ github.ref_name }}
           SERVICE: ${{ inputs.service }}
           CORE_APPS: ${{ inputs.core_apps }}
@@ -66,6 +73,11 @@ jobs:
 
           echo "Environment: $ENVIRONMENT"
           echo "Branch: $BRANCH"
+
+          if [[ "$BRANCH" != "$ALLOWED_BRANCH" ]]; then
+            echo "::error::Production deploys are allowed only from '$ALLOWED_BRANCH' (got '$BRANCH'). Pick it in 'Use workflow from'."
+            exit 1
+          fi
 
           checkbox_services=()
           [[ "$CORE_APPS" == "true" ]] && checkbox_services+=(core-base core-node core-pb core-obt core-cb core-de core-ob)
@@ -92,16 +104,30 @@ jobs:
           echo "services=$services" >> "$GITHUB_OUTPUT"
 
           {
-            echo "### Deploy request"
-            echo "| Environment | Branch | Services |"
-            echo "|---|---|---|"
-            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`$services\` |"
+            echo "### Production deploy request"
+            echo "| Environment | Branch | Commit | Services | Requested by |"
+            echo "|---|---|---|---|---|"
+            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`${GITHUB_SHA::7}\` | \`$services\` | @$GITHUB_ACTOR |"
           } >> "$GITHUB_STEP_SUMMARY"
 
+  approve:
+    name: Approve production deploy
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Required reviewers are configured on this Environment. The job waits here until
+    # someone approves (or rejects) the deployment.
+    environment: prod-approval
+    steps:
+      - env:
+          SERVICES: ${{ needs.collect.outputs.services }}
+        run: |
+          echo "Approved: deploying $SERVICES to $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
+
   # deploy:
-  #   needs: collect
+  #   needs: [collect, approve]
   #   uses: ./.github/workflows/_deploy-services-branch.yml
   #   with:
-  #     environment: ${{ inputs.environment }}
+  #     environment: prod
   #     services: ${{ needs.collect.outputs.services }}
   #     branch: ${{ github.ref_name }}
