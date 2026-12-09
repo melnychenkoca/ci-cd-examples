@@ -10,64 +10,16 @@ on:
         default: 'trivy'
         type: choice
         options:
-          - trivy
-          - sonarqube
-          - selenium
-          - snyk
-          - option1
-          - option2
-          - option3
-          - option4
-          - option5
-          - option6
-          - option7
-          - option8
-          - option9
-          - option10
-          - option11
-          - option12
-          - option13
-          - option14
-          - option15
-          - option16
-          - option17
-          - option18
-          - option19
-          - option20
-          - option21
-          - option22
-          - option23
-          - option24
-          - option25
-          - option26
-          - option27
-          - option28
-          - option29
-          - option30
-          - option31
-          - option32
-          - option33
-          - option34
-          - option35
-          - option36
-          - option37
-          - option38
-          - option39
-          - option40
-          - option41
-          - option42
-          - option43
-          - option44
-          - option45
-          - option46
-          - option47
-          - option48
-          - option49
-          - option50
-          - option51
-          - option52
-          - option53
-          - option54
+          - core-base
+          - core-node
+          - core-pb
+          - core-obt
+          - core-cb
+          - core-de
+          - core-ob
+          - cleardocs
+          - clearplans
+          - notification-api
           
       tags:
         description: 'Test scenario tags'
@@ -78,18 +30,13 @@ on:
         required: true
         default: 'non_existing'
         type: string
-      notify:
-        description: 'Notify or skip'
-        required: true
-        type: boolean
-        default: false
-      flag_01:
-        description: 'Dummy boolean flag 01'
+      core_apps:
+        description: 'core-base, core-node, core-pb, core-obt, core-cb, core-de, core-ob'
         required: false
         type: boolean
         default: true
-      flag_02:
-        description: 'Dummy boolean flag 02'
+      clear_projects:
+        description: 'clearplans, cleardocs'
         required: false
         type: boolean
         default: false
@@ -108,82 +55,6 @@ on:
         required: false
         type: boolean
         default: true
-      flag_06:
-        description: 'Dummy boolean flag 06'
-        required: false
-        type: boolean
-        default: false
-      flag_07:
-        description: 'Dummy boolean flag 07'
-        required: false
-        type: boolean
-        default: true
-      flag_08:
-        description: 'Dummy boolean flag 08'
-        required: false
-        type: boolean
-        default: false
-      flag_09:
-        description: 'Dummy boolean flag 09'
-        required: false
-        type: boolean
-        default: true
-      flag_10:
-        description: 'Dummy boolean flag 10'
-        required: false
-        type: boolean
-        default: false
-      flag_11:
-        description: 'Dummy boolean flag 11'
-        required: false
-        type: boolean
-        default: true
-      flag_12:
-        description: 'Dummy boolean flag 12'
-        required: false
-        type: boolean
-        default: false
-      flag_13:
-        description: 'Dummy boolean flag 13'
-        required: false
-        type: boolean
-        default: true
-      flag_14:
-        description: 'Dummy boolean flag 14'
-        required: false
-        type: boolean
-        default: false
-      flag_15:
-        description: 'Dummy boolean flag 15'
-        required: false
-        type: boolean
-        default: true
-      flag_16:
-        description: 'Dummy boolean flag 16'
-        required: false
-        type: boolean
-        default: false
-      flag_17:
-        description: 'Dummy boolean flag 17'
-        required: false
-        type: boolean
-        default: true
-      flag_18:
-        description: 'Dummy boolean flag 18'
-        required: false
-        type: boolean
-        default: false
-      flag_19:
-        description: 'Dummy boolean flag 19'
-        required: false
-        type: boolean
-        default: true
-      flag_20:
-        description: 'Dummy boolean flag 20'
-        required: false
-        type: boolean
-        default: false
-
 jobs:
   build:
     name: Build and push docker image
