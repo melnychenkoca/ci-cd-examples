@@ -125,10 +125,10 @@ jobs:
         run: |
           echo "Approved: deploying $SERVICES to $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
 
-  deploy:
-    needs: [collect, approve]
-    uses: ./.github/workflows/_deploy-services-branch.yml
-    with:
-      environment: prod
-      services: ${{ needs.collect.outputs.services }}
-      branch: ${{ github.ref_name }}
+  # deploy:
+  #   needs: [collect, approve]
+  #   uses: ./.github/workflows/_deploy-services-branch.yml
+  #   with:
+  #     environment: prod
+  #     services: ${{ needs.collect.outputs.services }}
+  #     branch: ${{ github.ref_name }}
