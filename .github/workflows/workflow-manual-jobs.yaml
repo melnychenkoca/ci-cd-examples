@@ -1,16 +1,6 @@
 name: Deploy services to production
 run-name: Deploy → prod @ ${{ github.ref_name }} by ${{ github.actor }}
 
-# Production counterpart of dev-deploy-services-branch.yml.
-# - The branch comes from "Use workflow from". Which branches may deploy to prod is
-#   enforced by the deployment-branch rules on the prod / prod-approval Environments.
-# - Waits for a manual approval: the "approve" job uses the "prod-approval" GitHub
-#   Environment, which holds the required reviewers. The "prod" Environment itself
-#   should have no reviewers (otherwise the reusable workflow asks for approval twice),
-#   only the deployment-branch rule and the AWS_DEPLOY_ROLE_ARN variable.
-# Pick services EITHER with the group checkboxes OR with the single-service list.
-# Keep the service names in sync with dev-deploy-services-branch.yml and with
-# ALLOWED_SERVICES in _deploy-services-branch.yml.
 on:
   workflow_dispatch:
     inputs:
