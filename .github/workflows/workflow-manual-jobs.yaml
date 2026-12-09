@@ -2,7 +2,8 @@ name: Deploy services to production
 run-name: Deploy → prod @ ${{ github.ref_name }} by ${{ github.actor }}
 
 # Production counterpart of dev-deploy-services-branch.yml.
-# - Deploys only from a branch in ALLOWED_BRANCHES (chosen in "Use workflow from").
+# - The branch comes from "Use workflow from". Which branches may deploy to prod is
+#   enforced by the deployment-branch rules on the prod / prod-approval Environments.
 # - Waits for a manual approval: the "approve" job uses the "prod-approval" GitHub
 #   Environment, which holds the required reviewers. The "prod" Environment itself
 #   should have no reviewers (otherwise the reusable workflow asks for approval twice),
@@ -52,8 +53,6 @@ concurrency:
 
 env:
   ENVIRONMENT: prod
-  # Space-separated list of branches prod can be deployed from.
-  ALLOWED_BRANCHES: master main
 
 jobs:
   collect:
@@ -74,11 +73,6 @@ jobs:
 
           echo "Environment: $ENVIRONMENT"
           echo "Branch: $BRANCH"
-
-          if [[ " $ALLOWED_BRANCHES " != *" $BRANCH "* ]]; then
-            echo "::error::Production deploys are allowed only from: $ALLOWED_BRANCHES (got '$BRANCH'). Pick one in 'Use workflow from'."
-            exit 1
-          fi
 
           checkbox_services=()
           [[ "$CORE_APPS" == "true" ]] && checkbox_services+=(core-base core-node core-pb core-obt core-cb core-de core-ob)
