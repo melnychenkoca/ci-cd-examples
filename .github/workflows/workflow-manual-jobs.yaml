@@ -123,6 +123,21 @@ jobs:
         run: |
           echo "Approved: deploying $SERVICES to $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
 
+  dummy_deploy:
+    name: Deploy to PROD
+    needs: [collect, approve_team_1, approve_team_2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          SERVICES: ${{ needs.collect.outputs.services }}
+        run: |
+          echo "Both approvals received."
+          echo "Would deploy: $SERVICES → $ENVIRONMENT from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
+        
+  
+    
+
   # deploy:
   #   needs: [collect, approve_team_1, approve_team_2]
   #   uses: ./.github/workflows/_deploy-services-branch.yml
