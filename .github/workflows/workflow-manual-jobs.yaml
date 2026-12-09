@@ -1,0 +1,99 @@
+name: Deploy services from branch
+run-name: Deploy → ${{ inputs.environment }} @ ${{ inputs.branch }} by ${{ github.actor }}
+
+# Pick services EITHER with the group checkboxes OR with the single-service list.
+# Selecting both (or neither) fails the run.
+# Keep the service names in sync with ALLOWED_SERVICES in _deploy-services-branch.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        required: true
+        default: dev1
+        options: [dev1, dev4, qa, preprod, jedi]
+      branch:
+        description: Branch to deploy
+        type: string
+        required: true
+        default: master
+      service:
+        description: 'Single service (leave "none" when using checkboxes)'
+        type: choice
+        required: false
+        default: none
+        options:
+          - none
+          - notification-api
+          - core-base
+          - core-node
+          - core-pb
+          - core-obt
+          - core-cb
+          - core-de
+          - core-ob
+          - cleardocs
+          - clearplans
+      core_apps:
+        description: 'Core apps (base, node, pb, obt, cb, de, ob)'
+        type: boolean
+        required: false
+        default: false
+      clear_projects:
+        description: 'clearplans, cleardocs'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  collect:
+    name: Collect selection
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.collect.outputs.services }}
+    steps:
+      - id: collect
+        env:
+          SERVICE: ${{ inputs.service }}
+          CORE_APPS: ${{ inputs.core_apps }}
+          CLEAR_PROJECTS: ${{ inputs.clear_projects }}
+        run: |
+          set -euo pipefail
+
+          checkbox_services=()
+          [[ "$CORE_APPS" == "true" ]] && checkbox_services+=(core-base core-node core-pb core-obt core-cb core-de core-ob)
+          [[ "$CLEAR_PROJECTS" == "true" ]] && checkbox_services+=(clearplans cleardocs)
+
+          has_list=false
+          [[ -n "$SERVICE" && "$SERVICE" != "none" ]] && has_list=true
+
+          if [[ "$has_list" == "true" && ${#checkbox_services[@]} -gt 0 ]]; then
+            echo "::error::Use either the checkboxes or the service list, not both."
+            exit 1
+          fi
+
+          if [[ "$has_list" == "true" ]]; then
+            services="$SERVICE"
+          elif [[ ${#checkbox_services[@]} -gt 0 ]]; then
+            services=$(IFS=,; echo "${checkbox_services[*]}")
+          else
+            echo "::error::Tick at least one checkbox or pick a service from the list."
+            exit 1
+          fi
+
+          echo "Selected: $services"
+          echo "services=$services" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: collect
+    uses: ./.github/workflows/_deploy-services-branch.yml
+    with:
+      environment: ${{ inputs.environment }}
+      services: ${{ needs.collect.outputs.services }}
+      branch: ${{ inputs.branch }}
