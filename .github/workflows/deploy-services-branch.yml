@@ -1,0 +1,214 @@
+# DUMMY copy of deploy-services-branch.yml for testing the job flow (validation, prod
+# approvals, matrix, skipped/failed jobs) without AWS credentials or real pipelines.
+# Nothing here calls AWS or changes any pipeline; every value is mocked.
+name: Dummy deploy services from branch (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      service:
+        description: Single service, or "none" when all is true
+        type: string
+        required: false
+        default: none
+      all:
+        description: Deploy every pipeline tagged Environment=<environment>
+        type: boolean
+        required: false
+        default: false
+      branch:
+        type: string
+        required: false
+        default: master
+      fail_service:
+        description: Mock a failed pipeline run for this service ("none" = all succeed)
+        type: string
+        required: false
+        default: none
+
+env:
+  # Pipelines whose names contain any of these are never deployed by this workflow.
+  EXCLUDE_PATTERN: ai-service|migration|blog|storybook|gfoa|clearforms
+  # Mock of "aws resourcegroupstaggingapi get-resources": service part of the tagged pipeline names.
+  MOCK_TAGGED_SERVICES: core-node core-base core-pb rag-api tasks-api ai-service routines-migration blog storybook
+
+jobs:
+  resolve:
+    name: Resolve and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+      sha: ${{ steps.inputs.outputs.sha }}
+      short_sha: ${{ steps.inputs.outputs.short_sha }}
+    steps:
+      - name: Validate inputs
+        id: inputs
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          SERVICE: ${{ inputs.service }}
+          ALL: ${{ inputs.all }}
+          BRANCH: ${{ inputs.branch }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$REF_TYPE" != "branch" ]]; then
+            echo "::error::Run this workflow from a branch, not a $REF_TYPE ('$REF_NAME')."
+            exit 1
+          fi
+
+          service="${SERVICE//[[:space:]]/}"
+          [[ "$service" == "none" ]] && service=""
+          if [[ "$ALL" == "true" && -n "$service" ]]; then
+            echo "::error::Pick either a single service or All, not both."
+            exit 1
+          fi
+          if [[ "$ALL" != "true" && -z "$service" ]]; then
+            echo "::error::Pick a service or tick All."
+            exit 1
+          fi
+          echo "service=$service" >> "$GITHUB_OUTPUT"
+
+          # Mock of the commit lookup (gh api repos/<repo>/commits/<branch>).
+          sha="0123456789abcdef0123456789abcdef01234567"
+          echo "Branch: '$BRANCH' @ $sha (mock)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${sha:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Check pipelines (mock)
+        id: check
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          SERVICE: ${{ steps.inputs.outputs.service }}
+          ALL: ${{ inputs.all }}
+          BRANCH: ${{ inputs.branch }}
+          SHORT_SHA: ${{ steps.inputs.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+
+          pipelines=()
+          skipped=()
+          if [[ "$ALL" == "true" ]]; then
+            for svc in $MOCK_TAGGED_SERVICES; do
+              name="$ENVIRONMENT-$svc"
+              if [[ "$name" =~ $EXCLUDE_PATTERN ]]; then
+                skipped+=("$name: excluded by name")
+              else
+                pipelines+=("$name")
+              fi
+            done
+          else
+            pipelines=("$ENVIRONMENT-$SERVICE")
+          fi
+
+          entries=()
+          rows=()
+          for pipeline in "${pipelines[@]}"; do
+            current_branch="develop"   # mock: every pipeline currently builds develop
+            target="\`$BRANCH\` @ \`$SHORT_SHA\`"
+            [[ "$current_branch" != "$BRANCH" ]] && target+=" (switch from \`$current_branch\`)"
+            entries+=("$(jq -cn --arg service "${pipeline#"$ENVIRONMENT"-}" --arg pipeline "$pipeline" \
+              --arg current_branch "$current_branch" \
+              '{service: $service, pipeline: $pipeline, source_action: "Source", current_branch: $current_branch}')")
+            rows+=("| \`$pipeline\` | $target |")
+          done
+
+          {
+            echo "## Deploy plan (MOCK): \`$ENVIRONMENT\` (${#entries[@]} pipeline(s))"
+            echo
+            echo "| Pipeline | Target |"
+            echo "|---|---|"
+            printf '%s\n' "${rows[@]}"
+            if (( ${#skipped[@]} )); then
+              echo
+              echo "### Skipped (${#skipped[@]})"
+              printf -- '- %s\n' "${skipped[@]}"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          matrix=$(printf '%s\n' "${entries[@]}" | jq -cs '{include: .}')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  approve_team_1:
+    name: Approve from Team 1
+    needs: resolve
+    if: inputs.environment == 'prod'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: prod-approval-team-1
+    steps:
+      - run: echo "Approved by Team 1"
+
+  approve_team_2:
+    name: Approve from Team 2
+    needs: resolve
+    if: inputs.environment == 'prod'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: prod-approval-team-2
+    steps:
+      - run: echo "Approved by Team 2"
+
+  deploy:
+    name: ${{ matrix.pipeline }}
+    needs: [resolve, approve_team_1, approve_team_2]
+    # Approvals are skipped outside prod; a skipped "needs" would skip deploy too without this.
+    if: >-
+      !cancelled() && needs.resolve.result == 'success' &&
+      (inputs.environment != 'prod' ||
+       (needs.approve_team_1.result == 'success' && needs.approve_team_2.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    concurrency:
+      group: dummy-deploy-${{ matrix.pipeline }}
+      cancel-in-progress: false
+    env:
+      SERVICE: ${{ matrix.service }}
+      PIPELINE: ${{ matrix.pipeline }}
+      SOURCE_ACTION: ${{ matrix.source_action }}
+      CURRENT_BRANCH: ${{ matrix.current_branch }}
+      BRANCH: ${{ inputs.branch }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      FAIL_SERVICE: ${{ inputs.fail_service }}
+    steps:
+      - name: Switch pipeline source branch (mock)
+        if: matrix.current_branch != inputs.branch
+        run: |
+          echo "Would switch $PIPELINE source branch ($SOURCE_ACTION): $CURRENT_BRANCH -> $BRANCH"
+
+      - name: Start pipeline (mock)
+        id: start
+        run: |
+          exec_id="mock-$(date +%s)-$RANDOM"
+          echo "Would start $PIPELINE pinned to $BRANCH @ $SHA"
+          echo "execution_id=$exec_id" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for pipeline (mock)
+        env:
+          EXEC_ID: ${{ steps.start.outputs.execution_id }}
+        run: |
+          set -euo pipefail
+          for s in Source Build Deploy; do
+            echo "InProgress  $s=InProgress"
+            sleep 2
+          done
+          if [[ "$SERVICE" == "$FAIL_SERVICE" ]]; then
+            result="Failed"; rc=1
+            echo "::error::$PIPELINE: Failed. Mock failure for testing."
+          else
+            result="Succeeded"; rc=0
+          fi
+          {
+            echo "| Pipeline | Result | Target | Execution |"
+            echo "|---|---|---|---|"
+            echo "| \`$PIPELINE\` | $result (mock) | \`$BRANCH\` @ \`${SHA:0:7}\` | $EXEC_ID |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
