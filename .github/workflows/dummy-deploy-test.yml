@@ -1,0 +1,50 @@
+# DUMMY entry point for dummy-deploy-services-branch.yml: test inputs, validation,
+# prod approvals and the deploy matrix without AWS. Nothing is deployed.
+name: DUMMY - Test deploy flow (no AWS)
+run-name: DUMMY deploy → ${{ inputs.environment }} @ ${{ github.ref_name }} (${{ inputs.all && 'all' || inputs.service }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment (prod runs the two approval jobs)
+        type: choice
+        required: true
+        default: dev1
+        options: [dev1, dev4, qa, jedi, preprod, demo, prod]
+      all:
+        description: 'All: every mocked pipeline (leave service as "none")'
+        type: boolean
+        required: false
+        default: false
+      service:
+        description: 'Single service (leave "none" when using All)'
+        type: choice
+        required: false
+        default: none
+        options:
+          - none
+          - core-node
+          - core-base
+          - core-pb
+          - rag-api
+          - tasks-api
+      fail_service:
+        description: 'Mock a failed run for this service ("none" = all succeed)'
+        type: choice
+        required: false
+        default: none
+        options: [none, core-node, core-base, core-pb, rag-api, tasks-api]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/dummy-deploy-services-branch.yml
+    with:
+      environment: ${{ inputs.environment }}
+      service: ${{ inputs.service }}
+      all: ${{ inputs.all }}
+      branch: ${{ github.ref_name }}
+      fail_service: ${{ inputs.fail_service }}
