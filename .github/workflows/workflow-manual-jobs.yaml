@@ -67,95 +67,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate request
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      selection: ${{ steps.validate.outputs.selection }}
-    steps:
-      - name: Validate inputs
-        id: validate
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          BRANCH: ${{ inputs.branch }}
-          SERVICE: ${{ inputs.service }}
-          ALL: ${{ inputs.all }}
-        run: |
-          set -euo pipefail
-
-          # Fail if both inputs are selected
-          has_service=false
-          [[ -n "$SERVICE" && "$SERVICE" != "none" ]] && has_service=true
-          if [[ "$ALL" == "true" && "$has_service" == "true" ]]; then
-            echo "::error::Pick either a single service or All, not both."
-            exit 1
-          fi
-
-          # Fail if nothing is selected
-          if [[ "$ALL" != "true" && "$has_service" != "true" ]]; then
-            echo "::error::Pick a service or tick All."
-            exit 1
-          fi
-
-          if [[ "$ALL" == "true" ]]; then
-            selection="all pipelines tagged Environment=$ENVIRONMENT"
-          else
-            selection="$SERVICE"
-          fi
-          echo "Selected: $selection"
-          echo "selection=$selection" >> "$GITHUB_OUTPUT"
-
-          {
-            echo "### Production deploy request"
-            echo "| Environment | Branch | Commit | Services | Requested by |"
-            echo "|---|---|---|---|---|"
-            echo "| \`$ENVIRONMENT\` | \`$BRANCH\` | \`${GITHUB_SHA::7}\` | $selection | @$GITHUB_ACTOR |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  approve_team_1:
-    name: Approve production deploy from Team 1
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: prod-approval-team-1
-    steps:
-      - env:
-          SELECTION: ${{ needs.validate.outputs.selection }}
-        run: |
-          echo "Approved: deploying $SELECTION to prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
-
-  approve_team_2:
-    name: Approve production deploy from Team 2
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: prod-approval-team-2
-    steps:
-      - env:
-          SELECTION: ${{ needs.validate.outputs.selection }}
-        run: |
-          echo "Approved: deploying $SELECTION to prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
-
-  # Dummy deploy for testing the approval flow: runs only after BOTH teams approve and
-  # does nothing but print what would be deployed.
-  dummy_deploy:
-    name: Dummy deploy (no-op)
-    needs: [validate, approve_team_1, approve_team_2]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          SELECTION: ${{ needs.validate.outputs.selection }}
-        run: |
-          echo "Both approvals received."
-          echo "Would deploy: $SELECTION → prod from $GITHUB_REF_NAME (${GITHUB_SHA::7})"
-
-  # deploy:
-  #   needs: [validate, approve_team_1, approve_team_2]
-  #   uses: ./.github/workflows/deploy-services-branch.yml
-  #   with:
-  #     environment: ${{ inputs.environment }}
-  #     service: ${{ inputs.service }}
-  #     all: ${{ inputs.all }}
-  #     branch: ${{ inputs.branch }}
+  deploy:
+    uses: ./.github/workflows/deploy-services-branch.yml
+    with:
+      environment: ${{ inputs.environment }}
+      service: ${{ inputs.service }}
+      all: ${{ inputs.all }}
+      branch: ${{ inputs.branch }}
