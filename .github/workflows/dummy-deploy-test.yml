@@ -1,7 +1,7 @@
 # DUMMY entry point for dummy-deploy-services-branch.yml: test inputs, validation,
 # prod approvals and the deploy matrix without AWS. Nothing is deployed.
 name: DUMMY - Test deploy flow (no AWS)
-run-name: DUMMY deploy → ${{ inputs.environment }} @ ${{ github.ref_name }} (${{ inputs.all && 'all' || inputs.service }})
+run-name: DUMMY deploy -> ${{ inputs.environment }} @ ${{ github.ref_name }} (${{ inputs.all && 'all' || inputs.service }})
 
 on:
   workflow_dispatch:
